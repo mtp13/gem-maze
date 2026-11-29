@@ -4,6 +4,67 @@
 // exit, avoid the beetles, and finish fast for stars. From level 6 you can
 // only see the area around you.
 (() => {
+  const DIRS = {
+    up: [0, -1, 1],
+    right: [1, 0, 2],
+    down: [0, 1, 4],
+    left: [-1, 0, 8],
+  };
+  const OPPOSITE = { up: "down", down: "up", left: "right", right: "left" };
+  const MOVE_SPEED = 6;
+
+  function startStep(p, dir) {
+    p.from = { x: p.x, y: p.y };
+    p.x += DIRS[dir][0];
+    p.y += DIRS[dir][1];
+    p.t = 0;
+    p.dir = dir;
+    p.face = dir;
+  }
+
+  function queueDirection(p, dir) {
+    if (!DIRS[dir]) return;
+    if (p.t < 1 && p.from && dir === OPPOSITE[p.dir]) {
+      const prev = p.from;
+      p.from = { x: p.x, y: p.y };
+      p.x = prev.x;
+      p.y = prev.y;
+      p.t = 1 - p.t;
+      p.dir = dir;
+      p.face = dir;
+      p.nextDir = null;
+      return;
+    }
+    if (p.t < 1 && dir === p.dir) {
+      p.nextDir = null;
+      return;
+    }
+    p.nextDir = dir;
+  }
+
+  function stepPlayer(p, canMove) {
+    if (p.t < 1) return false;
+    if (p.nextDir && canMove(p.x, p.y, p.nextDir)) {
+      const dir = p.nextDir;
+      p.nextDir = null;
+      startStep(p, dir);
+      return true;
+    }
+    if (p.dir && canMove(p.x, p.y, p.dir)) {
+      startStep(p, p.dir);
+      return true;
+    }
+    if (p.nextDir) p.face = p.nextDir;
+    p.dir = null;
+    p.nextDir = null;
+    return false;
+  }
+
+  if (typeof module !== "undefined") {
+    module.exports = { DIRS, OPPOSITE, MOVE_SPEED, queueDirection, stepPlayer };
+  }
+  if (typeof document === "undefined") return;
+
   const canvas = document.getElementById("game");
   const ctx = canvas.getContext("2d");
   const stage = canvas.parentElement;
@@ -47,14 +108,6 @@
     },
   };
 
-  // Each direction: [dx, dy, wall bit].
-  const DIRS = {
-    up: [0, -1, 1],
-    right: [1, 0, 2],
-    down: [0, 1, 4],
-    left: [-1, 0, 8],
-  };
-  const OPPOSITE = { up: "down", down: "up", left: "right", right: "left" };
   const GEM_COLORS = [
     "#f472b6",
     "#60a5fa",
@@ -63,7 +116,6 @@
     "#f87171",
     "#c084fc",
   ];
-  const MOVE_SPEED = 8; // cells per second
   const BEETLE_SPEED = 2.6;
 
   // ---------- sound ----------
@@ -256,7 +308,8 @@
       fy: 0,
       from: null,
       t: 1,
-      slide: null,
+      dir: null,
+      nextDir: null,
       inv: 0,
       face: "right",
     };
@@ -303,8 +356,6 @@
     }
   }
 
-  // ---------- input ----------
-  const held = new Set(); // directions held by keyboard or pad
   const KEYMAP = {
     arrowup: "up",
     w: "up",
@@ -316,13 +367,17 @@
     d: "right",
   };
 
+  function steer(dir) {
+    if (state !== "playing" || !player) return;
+    queueDirection(player, dir);
+  }
+
   window.addEventListener("keydown", (ev) => {
     const k = ev.key.toLowerCase();
     const dir = KEYMAP[k];
     if (dir) {
       if (state === "playing") ev.preventDefault();
-      held.add(dir);
-      if (player) player.slide = null;
+      if (!ev.repeat) steer(dir);
     } else if ((k === "p" || k === "escape") && !ev.repeat) {
       togglePause();
     } else if (
@@ -335,37 +390,63 @@
       startBtn.click();
     }
   });
-  window.addEventListener("keyup", (ev) => {
-    const dir = KEYMAP[ev.key.toLowerCase()];
-    if (dir) held.delete(dir);
-  });
   window.addEventListener("blur", () => {
-    held.clear();
+    clearPad();
     if (state === "playing") togglePause();
   });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && state === "playing") togglePause();
   });
 
-  for (const b of document.querySelectorAll(".pad button")) {
-    const dir = b.dataset.dir;
-    const release = () => {
-      held.delete(dir);
-      b.classList.remove("held");
-    };
-    b.addEventListener("pointerdown", (ev) => {
-      ev.preventDefault();
-      b.setPointerCapture(ev.pointerId);
-      held.add(dir);
-      b.classList.add("held");
-      if (player) player.slide = null;
-    });
-    b.addEventListener("pointerup", release);
-    b.addEventListener("pointercancel", release);
-    b.addEventListener("lostpointercapture", release);
+  const pad = document.getElementById("pad");
+  let padPointerId = null;
+  let activePadBtn = null;
+
+  function clearPad() {
+    if (activePadBtn) {
+      activePadBtn.classList.remove("held");
+      activePadBtn = null;
+    }
+    padPointerId = null;
   }
 
-  // Swipe on the maze: slide along the hallway until the next turn-off.
+  function updatePadAt(clientX, clientY) {
+    const btn = document
+      .elementFromPoint(clientX, clientY)
+      ?.closest("#pad button[data-dir]");
+    if (btn === activePadBtn) return;
+    if (activePadBtn) activePadBtn.classList.remove("held");
+    activePadBtn = btn || null;
+    if (activePadBtn) {
+      activePadBtn.classList.add("held");
+      steer(activePadBtn.dataset.dir);
+    }
+  }
+
+  pad.addEventListener("pointerdown", (ev) => {
+    const btn = ev.target.closest("button[data-dir]");
+    if (!btn) return;
+    ev.preventDefault();
+    padPointerId = ev.pointerId;
+    pad.setPointerCapture(ev.pointerId);
+    updatePadAt(ev.clientX, ev.clientY);
+  });
+  pad.addEventListener("pointermove", (ev) => {
+    if (ev.pointerId !== padPointerId) return;
+    updatePadAt(ev.clientX, ev.clientY);
+  });
+  const endPad = (ev) => {
+    if (ev.pointerId === padPointerId) clearPad();
+  };
+  pad.addEventListener("pointerup", endPad);
+  pad.addEventListener("pointercancel", endPad);
+  pad.addEventListener("lostpointercapture", endPad);
+  pad.addEventListener("click", (ev) => {
+    if (ev.detail !== 0) return;
+    const btn = ev.target.closest("button[data-dir]");
+    if (btn) steer(btn.dataset.dir);
+  });
+
   let swipe = null;
   canvas.addEventListener("pointerdown", (ev) => {
     if (state !== "playing") return;
@@ -386,8 +467,7 @@
         : dy > 0
           ? "down"
           : "up";
-    if (player) player.slide = dir;
-    // Allow chaining swipes without lifting the finger.
+    steer(dir);
     swipe.x = ev.clientX;
     swipe.y = ev.clientY;
   });
@@ -433,7 +513,7 @@
   function togglePause() {
     if (state === "playing") {
       state = "paused";
-      held.clear();
+      clearPad();
       pauseBtn.textContent = "▶";
       pauseBtn.setAttribute("aria-label", "Resume");
       showOverlay("Paused", "<p>The beetles are waiting…</p>", "Resume");
@@ -477,18 +557,6 @@
     );
   }
 
-  // ---------- update ----------
-  function tryMove(p, dir) {
-    if (!isOpen(p.x, p.y, dir)) return false;
-    p.from = { x: p.x, y: p.y };
-    p.x += DIRS[dir][0];
-    p.y += DIRS[dir][1];
-    p.t = 0;
-    p.dir = dir;
-    if (dir === "left" || dir === "right") p.face = dir;
-    return true;
-  }
-
   function arrive() {
     reveal();
     const g = gems.findIndex((gm) => gm.x === player.x && gm.y === player.y);
@@ -508,21 +576,12 @@
           color: gem.color,
         });
       }
-      if (!gems.length) tone(392, 0.5, "triangle", 0.12, 0.15, 784); // exit opens
-      player.slide = null;
+      if (!gems.length) tone(392, 0.5, "triangle", 0.12, 0.15, 784);
       updateHud();
     }
     if (!gems.length && player.x === exit.x && player.y === exit.y) {
       finishLevel();
       return;
-    }
-    // Sliding follows the hallway around bends and stops where it branches.
-    if (player.slide) {
-      const ways = exits(player.x, player.y).filter(
-        (d) => d !== OPPOSITE[player.dir],
-      );
-      if (ways.length === 1) player.slide = ways[0];
-      else player.slide = null;
     }
   }
 
@@ -547,24 +606,12 @@
     clockEl.textContent = `⏱ ${elapsed.toFixed(1)}`;
     player.inv = Math.max(0, player.inv - dt);
 
-    // player
     if (player.t < 1) {
       player.t = Math.min(1, player.t + dt * MOVE_SPEED);
       if (player.t >= 1) arrive();
     }
     if (state !== "playing") return;
-    if (player.t >= 1) {
-      let moved = false;
-      // Newest held key wins, so pressing a second arrow turns right away.
-      for (const dir of [...held].reverse()) {
-        if (tryMove(player, dir)) {
-          moved = true;
-          break;
-        }
-      }
-      if (!moved && player.slide && !tryMove(player, player.slide))
-        player.slide = null;
-    }
+    if (player.t >= 1) stepPlayer(player, isOpen);
     const ease = player.t;
     player.fx = player.from
       ? player.from.x + (player.x - player.from.x) * ease
@@ -650,6 +697,28 @@
     const cx = ox + (player.fx + 0.5) * cell;
     const cy = oy + (player.fy + 0.5) * cell;
     const r = cell * 0.34;
+    if (player.nextDir && player.nextDir !== player.dir) {
+      const angle = {
+        right: 0,
+        down: Math.PI / 2,
+        left: Math.PI,
+        up: -Math.PI / 2,
+      }[player.nextDir];
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+      ctx.strokeStyle = "#fde68a";
+      ctx.lineWidth = Math.max(1.8, cell * 0.08);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.globalAlpha = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(r * 1.15, -r * 0.38);
+      ctx.lineTo(r * 1.55, 0);
+      ctx.lineTo(r * 1.15, r * 0.38);
+      ctx.stroke();
+      ctx.restore();
+    }
     ctx.save();
     ctx.shadowColor = "#fde68a";
     ctx.shadowBlur = cell * 0.5;
@@ -658,31 +727,20 @@
     ctx.arc(cx, cy, r, 0, TAU);
     ctx.fill();
     ctx.restore();
-    const look = player.face === "left" ? -1 : 1;
+    const [lx, ly] = DIRS[player.face];
+    const fx = cx + lx * r * 0.2;
+    const fy = cy + ly * r * 0.2;
     ctx.fillStyle = "#1a1033";
     ctx.beginPath();
-    ctx.arc(cx + look * r * 0.15 - r * 0.28, cy - r * 0.15, r * 0.13, 0, TAU);
-    ctx.arc(cx + look * r * 0.15 + r * 0.28, cy - r * 0.15, r * 0.13, 0, TAU);
+    ctx.arc(fx - r * 0.26, fy - r * 0.14, r * 0.13, 0, TAU);
+    ctx.arc(fx + r * 0.26, fy - r * 0.14, r * 0.13, 0, TAU);
     ctx.fill();
     ctx.strokeStyle = "#1a1033";
     ctx.lineWidth = Math.max(1.5, cell * 0.05);
     ctx.beginPath();
     if (ouch > 0)
-      ctx.arc(
-        cx + look * r * 0.15,
-        cy + r * 0.45,
-        r * 0.2,
-        Math.PI * 1.15,
-        Math.PI * 1.85,
-      );
-    else
-      ctx.arc(
-        cx + look * r * 0.15,
-        cy + r * 0.1,
-        r * 0.3,
-        0.2 * Math.PI,
-        0.8 * Math.PI,
-      );
+      ctx.arc(fx, fy + r * 0.42, r * 0.2, Math.PI * 1.15, Math.PI * 1.85);
+    else ctx.arc(fx, fy + r * 0.1, r * 0.28, 0.2 * Math.PI, 0.8 * Math.PI);
     ctx.stroke();
   }
 

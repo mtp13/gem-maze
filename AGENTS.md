@@ -16,7 +16,9 @@ you can only see near you. Progress and best times are saved in `localStorage`.
 
 - **Dev dependencies for tooling are allowed, runtime dependencies are not, and
   there must never be a build step.** The browser loads `game.js` directly as a
-  classic `<script>`.
+  classic `<script>`. `game.js` exports `queueDirection` and `stepPlayer` via
+  `module.exports` and returns early when `typeof document === "undefined"`, so
+  the movement logic can be unit-tested in Node.
 - Every asset path is **relative** (`style.css`, `fonts/…`, `favicon.png`) so
   the game works both on its own Vercel domain and under `/gem-maze/` on the
   hub. Never use root-absolute paths like `/style.css`.
@@ -49,6 +51,7 @@ opens monthly grouped PRs for the npm dev dependencies and GitHub Actions.
 | `vercel.json`, `.vercelignore`                       | CSP and cache headers, deploy rule, and deploy exclusion list                  |
 | `tests/vercel.test.js`                               | Guards the branch-deployment rule (only `master` deploys)                      |
 | `manifest.webmanifest`                               | Home-screen manifest: opens full screen (`display: standalone`)                |
+| `tests/movement.test.js`                             | Tests Pac-Man turn buffering, mid-cell reversal and wall stopping              |
 | `tests/site.test.js`                                 | Checks assets, relative paths, the CSP, no inline code, and the phone guards   |
 
 ## Phones and tablets
@@ -68,6 +71,9 @@ little hands do by accident. Keep these when you change the game:
 - **Sound:** iOS only lets audio start from a finished tap (`touchend`/`click`),
   not `pointerdown`, so `wakeAudio()` resumes the `AudioContext` on every
   finished tap and key press.
+- **Arrow pad:** `#pad` sets `touch-action: none`, captures the pointer on the
+  container and uses `elementFromPoint()` so players can slide their thumb
+  across buttons without lifting, with safe-area bottom padding.
 - **Home screen:** `manifest.webmanifest` (`display: standalone`) and the
   `apple-mobile-web-app-capable` meta let the game be added to the Home Screen,
   where it opens full screen with no browser back swipe at all.
