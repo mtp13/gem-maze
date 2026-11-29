@@ -199,14 +199,17 @@ canvas {
   grid-template-areas:
     ". up ."
     "left down right";
-  gap: 0.4rem;
-  padding: 0.5rem 0 0.75rem;
+  gap: 0.45rem;
+  padding: 0.5rem 0 max(0.75rem, env(safe-area-inset-bottom, 0px));
+  touch-action: none;
 }
 
 .pad button {
-  width: 3.6rem;
-  height: 3.2rem;
-  font-size: 1.3rem;
+  width: 4.25rem;
+  height: 3.5rem;
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 1.4rem;
   color: #ede9fe;
   background: #2e1f57;
   border: 1px solid #4c3a85;
@@ -217,7 +220,8 @@ canvas {
 
 .pad button:active,
 .pad button.held {
-  background: #4c3a85;
+  background: #5b44a0;
+  border-color: #a78bfa;
 }
 
 .pad [data-dir="up"] {
