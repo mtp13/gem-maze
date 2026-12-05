@@ -75,6 +75,15 @@ describe("phones and tablets", () => {
     assert.match(rule, /overscroll-behavior: none;/);
   });
 
+  it("moves the bar and arrow pad to the sides on touch screens held sideways", () => {
+    const rule = css.split(
+      "@media (orientation: landscape) and (pointer: coarse) {",
+    )[1];
+    assert.ok(rule, "landscape rule missing");
+    assert.match(rule, /body \{[^}]*flex-direction: row;/);
+    assert.match(rule, /\.bar \{[^}]*flex-direction: column;/);
+  });
+
   it("guards against back swipes once a game starts", () => {
     const js = read("game.js");
     assert.match(js, /function guardHistory\(\)/);

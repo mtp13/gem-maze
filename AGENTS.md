@@ -74,6 +74,11 @@ little hands do by accident. Keep these when you change the game:
 - **Arrow pad:** `#pad` sets `touch-action: none`, captures the pointer on the
   container and uses `elementFromPoint()` so players can slide their thumb
   across buttons without lifting, with safe-area bottom padding.
+- **Landscape:** on a touch screen held sideways (a phone, or an opened folding
+  phone), `style.css` turns the page into a row: the bar (back link, level,
+  gems, clock and buttons) becomes a slim column on the left and the arrow pad
+  moves to the right, so the maze gets the full height. `game.js` already sizes
+  the maze, and picks its rows, from the space that is left.
 - **Home screen:** `manifest.webmanifest` (`display: standalone`) and the
   `apple-mobile-web-app-capable` meta let the game be added to the Home Screen,
   where it opens full screen with no browser back swipe at all.
