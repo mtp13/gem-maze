@@ -61,7 +61,7 @@
   }
 
   if (typeof module !== "undefined") {
-    module.exports = { DIRS, OPPOSITE, MOVE_SPEED, queueDirection, stepPlayer };
+    module.exports = { queueDirection, stepPlayer };
   }
   if (typeof document === "undefined") return;
 
@@ -603,12 +603,11 @@
       }
       if (state !== "playing") return;
       if (player.t >= 1) stepPlayer(player, isOpen);
-      const ease = player.t;
       player.fx = player.from
-        ? player.from.x + (player.x - player.from.x) * ease
+        ? player.from.x + (player.x - player.from.x) * player.t
         : player.x;
       player.fy = player.from
-        ? player.from.y + (player.y - player.from.y) * ease
+        ? player.from.y + (player.y - player.from.y) * player.t
         : player.y;
 
       for (const b of beetles) {
