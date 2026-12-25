@@ -25,6 +25,12 @@ describe("index.html", () => {
   it("has no inline scripts or styles, which the CSP blocks", () => {
     assert.doesNotMatch(html, /<script>|<style|\sstyle="|\son\w+="/);
   });
+
+  it("ships self-hosted three.js and its MIT license", () => {
+    assert.ok(fs.existsSync(path.join(root, "vendor/three.module.min.js")));
+    assert.match(read("vendor/three-LICENSE.txt"), /MIT License/);
+    assert.ok(fs.existsSync(path.join(root, "scene/scene.js")));
+  });
 });
 
 function pngSize(file) {
