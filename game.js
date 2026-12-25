@@ -388,7 +388,8 @@
         k === "enter" &&
         !ev.repeat &&
         state !== "playing" &&
-        !overlay.hidden
+        !overlay.hidden &&
+        !ev.target.closest?.("a, button")
       ) {
         ev.preventDefault();
         startBtn.click();
