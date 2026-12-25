@@ -56,7 +56,7 @@ opens monthly grouped PRs for the npm dev dependencies and GitHub Actions.
 | `tests/vercel.test.js`                               | Guards the branch-deployment rule (only `master` deploys)                                                        |
 | `manifest.webmanifest`                               | Home-screen manifest: opens full screen (`display: standalone`)                                                  |
 | `tests/movement.test.js`                             | Tests Pac-Man turn buffering, mid-cell reversal and wall stopping                                                |
-| `tests/site.test.js`                                 | Checks assets, relative paths, the CSP, no inline code, and the phone guards                                     |
+| `tests/site.test.js`                                 | Checks assets, relative paths, the CSP, no inline code, the manifest, and that `scene/` loads                    |
 
 ## Phones and tablets
 
